@@ -82,3 +82,87 @@ app.post('/login', (req, res) => {
     const { username, password } = req.body;
     db.get('SELECT * FROM Users WHERE username = ?', [username], async (err, user) => {
         if (err || !user || !(await bcrypt.compare(password, user.password))) {
+            return res.status(401).send('Invalid credentials');
+        }
+        req.session.user = user;
+        if (user.role === 'author') {
+            res.redirect('/author-dashboard');
+        } else if (user.role === 'reviewer') {
+            res.redirect('/reviewer-dashboard');
+        } else {
+            res.redirect('/editor-dashboard');
+        }
+    });
+});
+
+// Logout route
+app.get('/logout', (req, res) => {
+    req.session.destroy();
+    res.redirect('/login');
+});
+
+// Middleware to check if the user is logged in
+function isAuthenticated(req, res, next) {
+    if (req.session.user) {
+        return next();
+    }
+    res.redirect('/login');
+}
+
+// Author Dashboard Route - View Submitted Manuscripts
+app.get('/author-dashboard', isAuthenticated, (req, res) => {
+    const userId = req.session.user.id;
+    db.all('SELECT * FROM Manuscripts WHERE author_id = ?', [userId], (err, rows) => {
+        if (err) {
+            return res.status(500).send('Error retrieving submitted manuscripts');
+        }
+        res.render('author-dashboard', { manuscripts: rows, user: req.session.user });
+    });
+});
+
+// Manuscript Submission Route
+app.get('/submit-manuscript', isAuthenticated, (req, res) => {
+    if (req.session.user.role !== 'author') {
+        return res.status(403).send('Forbidden');
+    }
+    res.render('submit-manuscript', { user: req.session.user });
+});
+
+app.post('/submit-manuscript', isAuthenticated, upload.single('manuscript'), (req, res) => {
+    if (req.session.user.role !== 'author') {
+        return res.status(403).send('Forbidden');
+    }
+    const { title, abstract } = req.body;
+    const filePath = req.file.path;
+    const authorId = req.session.user.id;
+    const submissionDate = new Date().toISOString();
+
+    db.run('INSERT INTO Manuscripts (title, abstract, file_path, author_id, submission_date) VALUES (?, ?, ?, ?, ?)',
+        [title, abstract, filePath, authorId, submissionDate],
+        function (err) {
+            if (err) {
+                return res.status(500).send('Error submitting manuscript');
+            }
+            res.redirect('/author-dashboard');
+        }
+    );
+});
+
+// Reviewer Dashboard Route - View Assigned Manuscripts and Reviews
+app.get('/reviewer-dashboard', isAuthenticated, (req, res) => {
+    if (req.session.user.role !== 'reviewer') {
+        return res.status(403).send('Forbidden');
+    }
+
+    db.all('SELECT * FROM Manuscripts WHERE status = "submitted"', [], (err, manuscripts) => {
+        if (err) {
+            return res.status(500).send('Error retrieving manuscripts');
+        }
+
+        // Fetch reviews for each manuscript
+        const manuscriptsWithReviews = [];
+        let counter = 0;
+
+        manuscripts.forEach(manuscript => {
+            db.all('SELECT * FROM Reviews WHERE manuscript_id = ?', [manuscript.id], (err, reviews) => {
+                if (err) {
