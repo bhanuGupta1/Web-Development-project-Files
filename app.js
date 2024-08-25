@@ -166,3 +166,88 @@ app.get('/reviewer-dashboard', isAuthenticated, (req, res) => {
         manuscripts.forEach(manuscript => {
             db.all('SELECT * FROM Reviews WHERE manuscript_id = ?', [manuscript.id], (err, reviews) => {
                 if (err) {
+                    return res.status(500).send('Error retrieving reviews');
+                }
+
+                manuscript.reviews = reviews;
+                manuscriptsWithReviews.push(manuscript);
+                counter++;
+
+                // Render after processing all manuscripts
+                if (counter === manuscripts.length) {
+                    res.render('reviewer-dashboard', { manuscripts: manuscriptsWithReviews, user: req.session.user });
+                }
+            });
+        });
+
+        if (manuscripts.length === 0) {
+            res.render('reviewer-dashboard', { manuscripts: [], user: req.session.user });
+        }
+    });
+});
+
+
+// Submit Review Route
+app.post('/submit-review/:manuscriptId', isAuthenticated, (req, res) => {
+    if (req.session.user.role !== 'reviewer') {
+        return res.status(403).send('Forbidden');
+    }
+    const manuscriptId = req.params.manuscriptId;
+    const reviewerId = req.session.user.id;
+    const { feedback, decision } = req.body;
+    const reviewDate = new Date().toISOString();
+
+    db.run('INSERT INTO Reviews (manuscript_id, reviewer_id, feedback, decision, review_date) VALUES (?, ?, ?, ?, ?)',
+        [manuscriptId, reviewerId, feedback, decision, reviewDate],
+        function (err) {
+            if (err) {
+                return res.status(500).send('Error submitting review');
+            }
+            db.run('UPDATE Manuscripts SET status = ? WHERE id = ?', [decision, manuscriptId], (err) => {
+                if (err) {
+                    return res.status(500).send('Error updating manuscript status');
+                }
+                res.redirect('/reviewer-dashboard');
+            });
+        }
+    );
+});
+
+// Admin Panel Route - Manage Manuscripts and Users
+app.get('/editor-dashboard', isAuthenticated, (req, res) => {
+    if (req.session.user.role !== 'editor') {
+        return res.status(403).send('Forbidden');
+    }
+    db.all('SELECT * FROM Manuscripts', [], (err, manuscripts) => {
+        if (err) {
+            return res.status(500).send('Error retrieving manuscripts');
+        }
+        db.all('SELECT * FROM Users WHERE role = "reviewer"', [], (err, reviewers) => {
+            if (err) {
+                return res.status(500).send('Error retrieving reviewers');
+            }
+            res.render('editor-dashboard', { manuscripts, reviewers, user: req.session.user });
+        });
+    });
+});
+
+// Assign Reviewer Route
+app.post('/assign-reviewer', isAuthenticated, (req, res) => {
+    if (req.session.user.role !== 'editor') {
+        return res.status(403).send('Forbidden');
+    }
+    const { manuscriptId, reviewerId } = req.body;
+    db.run('UPDATE Manuscripts SET status = "assigned", editor_id = ? WHERE id = ?',
+        [req.session.user.id, manuscriptId], function (err) {
+            if (err) {
+                return res.status(500).send('Error assigning reviewer');
+            }
+            res.redirect('/editor-dashboard');
+        });
+});
+// View Reviews Route
+app.get('/view-reviews/:manuscriptId', isAuthenticated, (req, res) => {
+    const manuscriptId = req.params.manuscriptId;
+
+    db.all('SELECT * FROM Reviews WHERE manuscript_id = ?', [manuscriptId], (err, reviews) => {
+        if (err) {
