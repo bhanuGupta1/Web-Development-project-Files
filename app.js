@@ -251,3 +251,87 @@ app.get('/view-reviews/:manuscriptId', isAuthenticated, (req, res) => {
 
     db.all('SELECT * FROM Reviews WHERE manuscript_id = ?', [manuscriptId], (err, reviews) => {
         if (err) {
+            return res.status(500).send('Error retrieving reviews');
+        }
+        db.get('SELECT title FROM Manuscripts WHERE id = ?', [manuscriptId], (err, manuscript) => {
+            if (err || !manuscript) {
+                return res.status(500).send('Error retrieving manuscript information');
+            }
+            res.render('view-reviews', { reviews: reviews, manuscript: manuscript, user: req.session.user });
+        });
+    });
+});
+// Submit Review Form Route
+app.get('/submit-review/:manuscriptId', isAuthenticated, (req, res) => {
+    const manuscriptId = req.params.manuscriptId;
+
+    db.get('SELECT * FROM Manuscripts WHERE id = ?', [manuscriptId], (err, manuscript) => {
+        if (err || !manuscript) {
+            return res.status(500).send('Error retrieving manuscript information');
+        }
+        res.render('submit-review', { manuscript: manuscript, user: req.session.user });
+    });
+});
+
+// Route to handle file download
+app.get('/download/:id', isAuthenticated, (req, res) => {
+    const manuscriptId = req.params.id;
+    
+    // Replace this with the actual logic to retrieve the file path from your database
+    db.get('SELECT file_path FROM Manuscripts WHERE id = ?', [manuscriptId], (err, row) => {
+        if (err) {
+            return res.status(500).send('Error retrieving the file.');
+        }
+
+        if (!row) {
+            return res.status(404).send('File not found.');
+        }
+
+        const filePath = path.join(__dirname, row.file_path);
+        res.download(filePath, (err) => {
+            if (err) {
+                console.error('Error downloading the file:', err);
+                res.status(500).send('Error downloading the file.');
+            }
+        });
+    });
+});
+
+// Excel Export Route
+app.get('/export-excel', isAuthenticated, (req, res) => {
+    if (req.session.user.role !== 'editor') {
+        return res.status(403).send('Forbidden');
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Manuscripts');
+
+    sheet.columns = [
+        { header: 'Paper ID', key: 'id' },
+        { header: 'Title', key: 'title' },
+        { header: 'Author', key: 'author_id' },
+        { header: 'Editor', key: 'editor_id' },
+        { header: 'Status', key: 'status' },
+        { header: 'Submission Date', key: 'submission_date' }
+    ];
+
+    db.all('SELECT * FROM Manuscripts', [], (err, rows) => {
+        if (err) {
+            return res.status(500).send('Error exporting data');
+        }
+        rows.forEach(row => {
+            sheet.addRow(row);
+        });
+
+        res.setHeader('Content-Disposition', 'attachment; filename="manuscripts.xlsx"');
+        workbook.xlsx.write(res).then(() => {
+            res.end();
+        });
+    });
+});
+
+// Start the server
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+});
