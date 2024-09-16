@@ -56,7 +56,59 @@
         }
 
         td {
-    <link rel="stylesheet" href="/styles.css">
+            color: #333;
+            font-size: 14px;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f0f0f0;
+        }
+
+        /* No Reviews Message */
+        p {
+            text-align: center;
+            font-size: 16px;
+            color: #666;
+        }
+
+        /* Header and Footer Styles */
+        header, footer {
+            background-color: #002c5f;
+            color: white;
+            text-align: center;
+            padding: 20px 0;
+            position: fixed;
+            width: 100%;
+            z-index: 1000;
+        }
+
+        header {
+            top: 0;
+        }
+
+        footer {
+            bottom: 0;
+        }
+
+        /* Media Queries */
+        @media screen and (max-width: 768px) {
+            main {
+                width: 95%;
+            }
+
+            table {
+                font-size: 14px;
+            }
+
+            th, td {
+                padding: 8px;
+            }
+
+            p {
+                font-size: 14px;
+            }
+        }
+    </style>
 </head>
 <body>
     <%- include('partials/header') %>
@@ -76,7 +128,7 @@
                 <tbody>
                     <% reviews.forEach(function(review) { %>
                         <tr>
-                            <td>Anonymous</td> <!-- Or you can include the reviewer's ID if anonymity is not required -->
+                            <td>Anonymous</td> <!-- Or include reviewer's ID if anonymity is not required -->
                             <td><%= review.feedback %></td>
                             <td><%= review.decision %></td>
                             <td><%= new Date(review.review_date).toLocaleDateString() %></td>
