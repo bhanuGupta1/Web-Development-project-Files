@@ -66,7 +66,67 @@
         }
 
         .manuscript a.btn:hover {
-    <link rel="stylesheet" href="/styles.css">
+            background-color: #003c7d;
+            transform: translateY(-2px);
+        }
+
+        /* Review List Styles */
+        .manuscript ul {
+            list-style-type: none;
+            padding: 0;
+            margin: 10px 0;
+        }
+
+        .manuscript ul li {
+            background-color: #f0f0f0;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+
+        .manuscript ul li p {
+            margin: 5px 0;
+        }
+
+        /* Header and Footer Styles */
+        header, footer {
+            background-color: #002c5f;
+            color: white;
+            text-align: center;
+            padding: 20px 0;
+            position: fixed;
+            width: 100%;
+            z-index: 1000;
+        }
+
+        header {
+            top: 0;
+        }
+
+        footer {
+            bottom: 0;
+        }
+
+        /* Media Queries */
+        @media screen and (max-width: 768px) {
+            main {
+                width: 95%;
+            }
+
+            .manuscript {
+                padding: 15px;
+            }
+
+            .manuscript h3 {
+                font-size: 16px;
+            }
+
+            .manuscript a.btn {
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+        }
+    </style>
 </head>
 <body>
     <%- include('partials/header') %>
